@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Gemini AI Chatbot</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Poppins', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      background: linear-gradient(135deg, #141E30, #243B55);
+    }
+
+
+    .bg-shape {
+      position: absolute;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(0,150,255,0.45), transparent);
+      filter: blur(120px);
+      animation: float 10s infinite alternate ease-in-out;
+      z-index: -1;
+    }
+    .bg-shape:nth-child(2) {
+      left: 65%;
+      top: 10%;
+      background: radial-gradient(circle, rgba(255,0,153,0.4), transparent);
+      animation-duration: 12s;
+    }
+
+    @keyframes float {
+      from { transform: translate(-80px, -60px); }
+      to { transform: translate(80px, 60px); }
+    }
+
+
+    .chat-container {
+      width: 80%;
+      max-width: 800px;
+      height: 85vh;
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.15);
+      display: flex;
+      flex-direction: column;
+      color: white;
+    }
+
+    .header {
+      font-size: 24px;
+      padding: 15px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.2);
+    }
+
+    #chat-box {
+      flex: 1;
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .message {
+      padding: 12px 16px;
+      border-radius: 16px;
+      max-width: 80%;
+      width: fit-content;
+      animation: fadeIn 0.3s ease-in-out;
+      margin-top: 5px;
+      white-space: pre-wrap; /* preserve line breaks */
+    }
+
+    .user {
+      background: rgba(0, 123, 255, 0.8);
+      align-self: flex-end;
+    }
+
+    .bot {
+      background: rgba(255, 255, 255, 0.15);
+      align-self: flex-start;
+          line-height: 1.5;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .typing-dots {
+      display: inline-flex;
+      gap: 4px;
+    }
+    .typing-dots span {
+      width: 6px;
+      height: 6px;
+      background: white;
+      border-radius: 50%;
+      animation: typing 1s infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typing {
+      0%, 100% { opacity: 0.3; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-5px); }
+    }
+
+ 
+    .input-area {
+      display: flex;
+      gap: 10px;
+      padding: 15px;
+      border-top: 1px solid rgba(255,255,255,0.2);
+    }
+    #user-input {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.15);
+      color: white;
+      outline: none;
+    }
+    #send-btn {
+      padding: 12px 18px;
+      border: none;
+      border-radius: 10px;
+      background: #007bff;
+      cursor: pointer;
+      color: white;
+    }
+    #send-btn:hover {
+      background: #0056b3;
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-shape"></div>
+<div class="bg-shape"></div>
+
+<div class="chat-container">
+  <div class="header">✨ Gemini AI Chat</div>
+  <div id="chat-box"></div>
+
+  <div class="input-area">
+    <input type="text" id="user-input" placeholder="Ask something..." />
+    <button id="send-btn">Send</button>
+  </div>
+</div>
+
+<script>
+  const API_KEY = "AIzaSyB4bFHyk34bKy7-Qgevw8wAZz72dDvPsTY";
+  const chatBox = document.getElementById("chat-box");
+  const userInput = document.getElementById("user-input");
+
+  function appendMessage(text, sender) {
+    const div = document.createElement("div");
+    div.classList.add("message", sender);
+    div.textContent = text;
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function showTypingDots() {
+    const div = document.createElement("div");
+    div.classList.add("message", "bot");
+    div.innerHTML = `<div class="typing-dots"><span></span><span></span><span></span></div>`;
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+    return div;
+  }
+
+  async function typeReplyEffect(element, text) {
+    element.textContent = "";
+    for (let i = 0; i < text.length; i++) {
+      element.textContent += text[i];
+      await new Promise(r => setTimeout(r, 15));
+    }
+  }
+
+  async function getGeminiResponse(prompt) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }]
+        })
+      }
+    );
+    const data = await res.json();
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || "⚠️ No response.";
+  }
+
+function cleanResponse(text) {
+    if (!text) return "⚠️ No response.";
+    text = text.trim().replace(/^[\*\s]+|[\*\s]+$/g, ""); 
+    text = text.replace(/\*+/g, ""); 
+    text = text.replace(/\s{2,}/g, " "); 
+    text = text.replace(/\n\s*\n/g, "\n\n"); 
+    return text;
+}
+
+
+  document.getElementById("send-btn").addEventListener("click", async () => {
+    const text = userInput.value.trim();
+    if (!text) return;
+    appendMessage(text, "user");
+    userInput.value = "";
+
+    const typingBubble = showTypingDots();
+    const rawReply = await getGeminiResponse(text);
+    const reply = cleanResponse(rawReply);
+
+    typingBubble.innerHTML = "";
+    typingBubble.classList.add("bot");
+    await typeReplyEffect(typingBubble, reply);
+  });
+
+  userInput.addEventListener("keypress", (e) => {
+    if (e.key === "Enter") document.getElementById("send-btn").click();
+  });
+</script>
+
+</body>
+</html>
